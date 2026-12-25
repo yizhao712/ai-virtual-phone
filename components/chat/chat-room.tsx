@@ -6932,6 +6932,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
 // Avatar Picker Modal Component
 function AvatarPickerModal({ open, target, session, character, userIdentity, avatarHistory, onSelect, onClose, onClearHistory, onRemoveFromHistory }: any) {
+    const [clearConfirm, setClearConfirm] = useState(false);
     if (!open || !target) return null;
     const currentAvatar = target.type === 'user' ? (userIdentity?.avatarUrl) : (character?.avatar);
     
@@ -6988,11 +6989,11 @@ function AvatarPickerModal({ open, target, session, character, userIdentity, ava
                                 </div>
                                 <div className="grid grid-cols-4 gap-2">
                                     {filteredHistory.map((item: any, idx: number) => (
-                                        <div key={idx} className="relative group">
+                                        <div key={idx} className="relative">
                                             <button onClick={() => onSelect(item.url)} className="w-full aspect-square rounded-lg overflow-hidden bg-[var(--c-input)] hover:ring-2 hover:ring-[var(--c-accent)] transition-all">
                                                 <img src={item.url} alt={`History ${idx}`} className="w-full h-full object-cover" />
                                             </button>
-                                            <button onClick={() => onRemoveFromHistory(item.url)} className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">×</button>
+                                            <button onClick={() => onRemoveFromHistory(item.url)} className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors text-xs font-bold" title="删除">×</button>
                                         </div>
                                     ))}
                                 </div>
