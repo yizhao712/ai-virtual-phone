@@ -6985,7 +6985,15 @@ function AvatarPickerModal({ open, target, session, character, userIdentity, ava
                             <div>
                                 <div className="flex items-center justify-between mb-2">
                                     <div className="text-sm text-[var(--c-text-secondary)]">历史头像</div>
-                                    <button onClick={onClearHistory} className="text-xs text-[var(--c-accent)] hover:underline">一键清理</button>
+                                    {clearConfirm ? (
+                                        <div className="flex gap-1">
+                                            <button onClick={() => { onClearHistory(); setClearConfirm(false); }} className="text-xs text-red-500 hover:text-red-600 font-medium">确认清理</button>
+                                            <span className="text-xs text-[var(--c-text-secondary)]">/</span>
+                                            <button onClick={() => setClearConfirm(false)} className="text-xs text-[var(--c-text-secondary)] hover:underline">取消</button>
+                                        </div>
+                                    ) : (
+                                        <button onClick={() => setClearConfirm(true)} className="text-xs text-[var(--c-accent)] hover:underline">一键清理</button>
+                                    )}
                                 </div>
                                 <div className="grid grid-cols-4 gap-2">
                                     {filteredHistory.map((item: any, idx: number) => (
