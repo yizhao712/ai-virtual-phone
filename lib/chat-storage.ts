@@ -66,6 +66,10 @@ export type ChatSession = {
      * 关掉就只调一次 API，那一轮没摘要（不进短期记忆的事件流）。按次计费的接口想省一半调用时关它。
      */
     offlineSummaryRetry?: boolean;
+    // Session-level temporary avatar overrides (不改全局人设，仅本会话生效)
+    characterAvatarOverride?: string; // 角色临时头像
+    userAvatarOverride?: string; // 用户临时头像
+    avatarHistory?: string[]; // 历史头像 URL 列表（角色 + 用户混合，新增到前面）
     // Group chat fields
     isGroup?: boolean;
     groupName?: string;
