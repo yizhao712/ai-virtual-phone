@@ -1139,7 +1139,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [avatarPickerTarget, setAvatarPickerTarget] = useState<{ type: 'character' | 'user'; characterId?: string } | null>(null);
     const [characterAvatarOverride, setCharacterAvatarOverride] = useState<string | null>(session.characterAvatarOverride || null);
     const [userAvatarOverride, setUserAvatarOverride] = useState<string | null>(session.userAvatarOverride || null);
-    const [avatarHistory, setAvatarHistory] = useState<string[]>(session.avatarHistory || []);
+    const [avatarHistory, setAvatarHistory] = useState<Array<{ url: string; type: 'character' | 'user' }>>(session.avatarHistory || []);
 
     // Rich media input modals
     const [richModal, setRichModal] = useState<RichModalKind | null>(null);
@@ -6033,11 +6033,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         setAvatarPickerTarget({ type: 'character', characterId: targetCharId });
                                                         setShowAvatarPicker(true);
                                                     }} className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden cursor-pointer">
-                                                        {senderChar?.avatar ? (
-                                                            <img src={senderChar.avatar} className="w-full h-full object-cover" alt="" />
-                                                        ) : (
-                                                            <ChatFallbackAvatar />
-                                                        )}
+                                                        {(() => {
+                                                            if (characterAvatarOverride) return <img src={characterAvatarOverride} className="w-full h-full object-cover" alt="" />;
+                                                            return senderChar?.avatar ? (
+                                                                <img src={senderChar.avatar} className="w-full h-full object-cover" alt="" />
+                                                            ) : (
+                                                                <ChatFallbackAvatar />
+                                                            );
+                                                        })()}
                                                     </div>
                                                             </>
                                                         );
@@ -6117,11 +6120,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 setAvatarPickerTarget({ type: 'user' });
                                                 setShowAvatarPicker(true);
                                             }} className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden cursor-pointer">
-                                                {userIdentity?.avatarUrl ? (
-                                                    <img src={userIdentity.avatarUrl} alt="Me" className="w-full h-full object-cover rounded-[20px]" />
-                                                ) : (
-                                                    <User size={20} color="var(--c-text)" />
-                                                )}
+                                                {(() => {
+                                                    if (userAvatarOverride) return <img src={userAvatarOverride} alt="Me" className="w-full h-full object-cover rounded-[20px]" />;
+                                                    return userIdentity?.avatarUrl ? (
+                                                        <img src={userIdentity.avatarUrl} alt="Me" className="w-full h-full object-cover rounded-[20px]" />
+                                                    ) : (
+                                                        <User size={20} color="var(--c-text)" />
+                                                    );
+                                                })()}
                                             </div>
                                         )}
                                     </>
@@ -6890,15 +6896,18 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     }
                     if (avatarUrl) {
                         setAvatarHistory(prev => {
-                            const filtered = prev.filter(url => url !== avatarUrl);
-                            return [avatarUrl, ...filtered].slice(0, 20);
+                            const filtered = prev.filter(item => item.url !== avatarUrl);
+                            return [{ url: avatarUrl, type: avatarPickerTarget.type }, ...filtered].slice(0, 20);
                         });
                     }
+                    const newHistory = avatarUrl 
+                        ? [{ url: avatarUrl, type: avatarPickerTarget.type }, ...(avatarHistory.filter(item => item.url !== avatarUrl))].slice(0, 20)
+                        : avatarHistory;
                     const updatedSession = {
                         ...session,
                         characterAvatarOverride: avatarPickerTarget.type === 'character' ? (avatarUrl || undefined) : session.characterAvatarOverride,
                         userAvatarOverride: avatarPickerTarget.type === 'user' ? (avatarUrl || undefined) : session.userAvatarOverride,
-                        avatarHistory: avatarUrl ? [avatarUrl, ...(avatarHistory.filter(url => url !== avatarUrl))].slice(0, 20) : avatarHistory,
+                        avatarHistory: newHistory,
                     };
                     saveChatSessions([updatedSession]);
                     setShowAvatarPicker(false);
@@ -6969,24 +6978,27 @@ function AvatarPickerModal({ open, target, session, character, userIdentity, ava
                             <input type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
                         </label>
                     </div>
-                    {avatarHistory.length > 0 && (
-                        <div>
-                            <div className="flex items-center justify-between mb-2">
-                                <div className="text-sm text-[var(--c-text-secondary)]">历史头像</div>
-                                <button onClick={onClearHistory} className="text-xs text-[var(--c-accent)] hover:underline">一键清理</button>
+                    {(() => {
+                        const filteredHistory = avatarHistory.filter(item => item.type === target?.type);
+                        return filteredHistory.length > 0 ? (
+                            <div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <div className="text-sm text-[var(--c-text-secondary)]">历史头像</div>
+                                    <button onClick={onClearHistory} className="text-xs text-[var(--c-accent)] hover:underline">一键清理</button>
+                                </div>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {filteredHistory.map((item: any, idx: number) => (
+                                        <div key={idx} className="relative group">
+                                            <button onClick={() => onSelect(item.url)} className="w-full aspect-square rounded-lg overflow-hidden bg-[var(--c-input)] hover:ring-2 hover:ring-[var(--c-accent)] transition-all">
+                                                <img src={item.url} alt={`History ${idx}`} className="w-full h-full object-cover" />
+                                            </button>
+                                            <button onClick={() => onRemoveFromHistory(item.url)} className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">×</button>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                            <div className="grid grid-cols-4 gap-2">
-                                {avatarHistory.map((url: string, idx: number) => (
-                                    <div key={idx} className="relative group">
-                                        <button onClick={() => onSelect(url)} className="w-full aspect-square rounded-lg overflow-hidden bg-[var(--c-input)] hover:ring-2 hover:ring-[var(--c-accent)] transition-all">
-                                            <img src={url} alt={`History ${idx}`} className="w-full h-full object-cover" />
-                                        </button>
-                                        <button onClick={() => onRemoveFromHistory(url)} className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">×</button>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                        ) : null;
+                    })()}
                 </div>
                 <div className="px-4 py-3 border-t border-[var(--c-border)]">
                     <button onClick={() => onSelect('')} className="w-full px-4 py-2 text-sm text-[var(--c-accent)] border border-[var(--c-accent)] rounded-lg hover:bg-[var(--c-accent)]/10 transition-colors">
