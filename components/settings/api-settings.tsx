@@ -43,6 +43,8 @@ export function ApiSettings() {
     // 不能直接用 configs 索引：列表是分组优先渲染的，两者并不一致。
     const [drag, setDrag] = useState<{ id: string; startY: number; offset: number; rowH: number; zone: string; fromIndex: number } | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
+    const [movingApiId, setMovingApiId] = useState<string | null>(null);
+    const [showGroupPicker, setShowGroupPicker] = useState(false);
 
     // ── API 分组 ──
     const [groups, setGroups] = useState<ApiGroup[]>([]);
@@ -76,6 +78,24 @@ export function ApiSettings() {
     const removeSelectedFromGroups = () => {
         persistGroups(groups.map(g => ({ ...g, apiIds: g.apiIds.filter(id => !selectedIds.has(id)) })));
         exitSelectMode();
+    };
+    
+    // 移动单个 API 到指定分组或移出分组
+    const moveApiToGroup = (apiId: string, groupId: string | null) => {
+        // 先从所有分组中移除该 API
+        const stripped = groups.map(g => ({ ...g, apiIds: g.apiIds.filter(id => id !== apiId) }));
+        if (groupId === null) {
+            // 移出分组（变为未分组）
+            persistGroups(stripped.filter(g => g.apiIds.length > 0));
+        } else {
+            // 添加到目标分组
+            const updated = stripped.map(g => 
+                g.id === groupId ? { ...g, apiIds: [...g.apiIds, apiId], collapsed: false } : g
+            );
+            persistGroups(updated.filter(g => g.apiIds.length > 0));
+        }
+        setMovingApiId(null);
+        setShowGroupPicker(false);
     };
     const toggleGroupCollapsed = (gid: string) => persistGroups(groups.map(g => g.id === gid ? { ...g, collapsed: !g.collapsed } : g));
 
@@ -439,6 +459,18 @@ export function ApiSettings() {
                                 </button>
                                 <button
                                     type="button"
+                                    title="移动到分组"
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        setMovingApiId(config.id);
+                                        setShowGroupPicker(true);
+                                    }}
+                                    className="ui-link-btn"
+                                >
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><polyline points="9 22 9 12 15 12 15 22"/><path d="M12 2 3 7h18l-9-5Z"/></svg>
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         setEditingId(config.id);
@@ -527,6 +559,45 @@ export function ApiSettings() {
                                     else persistGroups(groups.map(g => g.id === dialog.id ? { ...g, name: nameDraft.trim() || g.name } : g));
                                 }}
                             >保存</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* 移动到分组弹窗 */}
+            {showGroupPicker && movingApiId && (
+                <div className="modal-overlay" onClick={() => { setShowGroupPicker(false); setMovingApiId(null); }}>
+                    <div className="modal-dialog" onClick={e => e.stopPropagation()}>
+                        <div className="ts-17 font-semibold text-center text-[var(--c-text)] mb-4">移动到分组</div>
+                        <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto">
+                            {/* 未分组选项 */}
+                            <button
+                                type="button"
+                                onClick={() => moveApiToGroup(movingApiId, null)}
+                                className="ui-btn ui-btn-outline text-left"
+                            >
+                                <span className="flex items-center gap-2">
+                                    <span className="w-4 h-4 rounded-full border border-gray-300" />
+                                    未分组
+                                </span>
+                            </button>
+                            {/* 现有分组 */}
+                            {groups.map(g => (
+                                <button
+                                    key={g.id}
+                                    type="button"
+                                    onClick={() => moveApiToGroup(movingApiId, g.id)}
+                                    className="ui-btn ui-btn-outline text-left"
+                                >
+                                    <span className="flex items-center gap-2">
+                                        <span className="w-4 h-4 rounded-full border border-gray-300" />
+                                        {g.name} ({g.apiIds.length})
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="flex gap-3 w-full mt-4">
+                            <button className="ui-btn ui-btn-ghost flex-1" onClick={() => { setShowGroupPicker(false); setMovingApiId(null); }}>取消</button>
                         </div>
                     </div>
                 </div>
