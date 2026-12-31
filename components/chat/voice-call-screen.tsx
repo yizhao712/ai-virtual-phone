@@ -796,6 +796,52 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
                             </div>
                         );
                     })}
+                    
+                    {/* 主动搭话设置 */}
+                    <div>
+                        <div style={{ opacity: 0.6, fontSize: 12, marginBottom: 6 }}>主动搭话</div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                            <button
+                                type="button"
+                                onClick={() => updateCallSettings({ proactiveEnabled: !proactiveEnabled })}
+                                style={{
+                                    width: 44, height: 24, borderRadius: 12, border: "none", cursor: "pointer",
+                                    background: proactiveEnabled ? "#7A6A9A" : "rgba(128,128,128,0.3)",
+                                    position: "relative", transition: "background 0.2s"
+                                }}
+                            >
+                                <span style={{
+                                    position: "absolute", top: 2, left: proactiveEnabled ? 22 : 2,
+                                    width: 20, height: 20, borderRadius: 10, background: "#fff",
+                                    transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)"
+                                }} />
+                            </button>
+                            <span style={{ fontSize: 13 }}>{proactiveEnabled ? "已开启" : "已关闭"}</span>
+                        </div>
+                        {proactiveEnabled && (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                                <div style={{ fontSize: 12, opacity: 0.6 }}>间隔时间（用户发言后重新计时）</div>
+                                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                    {[1, 3, 5, 10, 20, 30].map(min => (
+                                        <button
+                                            key={min}
+                                            type="button"
+                                            onClick={() => updateCallSettings({ proactiveIntervalSec: min * 60 })}
+                                            style={{
+                                                padding: "4px 10px", borderRadius: 12, fontSize: 12, cursor: "pointer",
+                                                border: proactiveIntervalMs === min * 60 * 1000 ? "1.5px solid #7A6A9A" : "1px solid rgba(128,128,128,0.35)",
+                                                background: proactiveIntervalMs === min * 60 * 1000 ? "rgba(122,106,154,0.15)" : "transparent",
+                                                color: "inherit"
+                                            }}
+                                        >
+                                            {min}分钟
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    
                     <div style={{ opacity: 0.5, fontSize: 11 }}>提示词在「设置 → 预设」中按标签管理：日常 chat/voice/daily，耳语 chat/voice/whisper。音色改动从下一句话开始生效。</div>
                 </div>
             )}
