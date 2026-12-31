@@ -799,44 +799,60 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
                     
                     {/* 主动搭话设置 */}
                     <div>
-                        <div style={{ opacity: 0.6, fontSize: 12, marginBottom: 6 }}>主动搭话</div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                        <div style={{ opacity: 0.6, fontSize: 12, marginBottom: 8 }}>主动搭话</div>
+                        
+                        {/* 开关行 */}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                            <span style={{ fontSize: 13 }}>启用主动搭话</span>
                             <button
                                 type="button"
                                 onClick={() => updateCallSettings({ proactiveEnabled: !proactiveEnabled })}
                                 style={{
-                                    width: 44, height: 24, borderRadius: 12, border: "none", cursor: "pointer",
+                                    width: 50, height: 28, borderRadius: 14, border: "none", cursor: "pointer",
                                     background: proactiveEnabled ? "#7A6A9A" : "rgba(128,128,128,0.3)",
                                     position: "relative", transition: "background 0.2s"
                                 }}
                             >
                                 <span style={{
-                                    position: "absolute", top: 2, left: proactiveEnabled ? 22 : 2,
-                                    width: 20, height: 20, borderRadius: 10, background: "#fff",
+                                    position: "absolute", top: 3, left: proactiveEnabled ? 25 : 3,
+                                    width: 22, height: 22, borderRadius: 11, background: "#fff",
                                     transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)"
                                 }} />
                             </button>
-                            <span style={{ fontSize: 13 }}>{proactiveEnabled ? "已开启" : "已关闭"}</span>
                         </div>
+                        
+                        {/* 间隔选择 - 滑杆 */}
                         {proactiveEnabled && (
-                            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                                <div style={{ fontSize: 12, opacity: 0.6 }}>间隔时间（用户发言后重新计时）</div>
-                                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                                    {[1, 3, 5, 10, 20, 30].map(min => (
-                                        <button
-                                            key={min}
-                                            type="button"
-                                            onClick={() => updateCallSettings({ proactiveIntervalSec: min * 60 })}
-                                            style={{
-                                                padding: "4px 10px", borderRadius: 12, fontSize: 12, cursor: "pointer",
-                                                border: proactiveIntervalMs === min * 60 * 1000 ? "1.5px solid #7A6A9A" : "1px solid rgba(128,128,128,0.35)",
-                                                background: proactiveIntervalMs === min * 60 * 1000 ? "rgba(122,106,154,0.15)" : "transparent",
-                                                color: "inherit"
-                                            }}
-                                        >
-                                            {min}分钟
-                                        </button>
-                                    ))}
+                            <div style={{ padding: "10px 12px", background: "rgba(128,128,128,0.08)", borderRadius: 10 }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                                    <span style={{ fontSize: 12, opacity: 0.7 }}>间隔时间</span>
+                                    <span style={{ fontSize: 14, fontWeight: 600, color: "#7A6A9A" }}>
+                                        {Math.round(proactiveIntervalMs / 60000)} 分钟
+                                    </span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min="1"
+                                    max="30"
+                                    step="1"
+                                    value={Math.round(proactiveIntervalMs / 60000)}
+                                    onChange={(e) => {
+                                        const min = parseInt(e.target.value);
+                                        updateCallSettings({ proactiveIntervalSec: min * 60 });
+                                    }}
+                                    style={{
+                                        width: "100%", height: 4, borderRadius: 2,
+                                        background: "rgba(128,128,128,0.3)",
+                                        outline: "none", cursor: "pointer"
+                                    }}
+                                />
+                                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.5, marginTop: 4 }}>
+                                    <span>1分钟</span>
+                                    <span>15分钟</span>
+                                    <span>30分钟</span>
+                                </div>
+                                <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6 }}>
+                                    用户每次发言后重新开始计时
                                 </div>
                             </div>
                         )}
