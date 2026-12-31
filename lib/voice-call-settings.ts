@@ -12,6 +12,10 @@ export type VoiceCallSettings = {
     voiceDaily?: string;
     /** 深夜耳语模式使用的语音配置 id，为空则沿用角色绑定的语音 */
     voiceWhisper?: string;
+    /** 主动搭话开关，默认开启 */
+    proactiveEnabled?: boolean;
+    /** 主动搭话间隔（秒），用户发言后重新计时 */
+    proactiveIntervalSec?: number;
 };
 
 const KEY = "ai_phone_voice_call_settings_v1";

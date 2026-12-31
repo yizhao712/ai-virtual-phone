@@ -633,36 +633,43 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         },
     });
 
-    // ── 通话中主动开口：用户沉默时角色先说话，间隔逐次拉长，最多 3 次 ──
-    // 沉默计时只在「真正有人说话」时重置：接通、角色说完一句。
-    // 环境噪音让识别短暂进入 USER_SPEAKING 又回到 IDLE 时不重置（识别会频繁自动重启）。
-    const PROACTIVE_DELAYS_SEC: Array<[number, number]> = [[15, 30], [30, 50], [50, 80]];
+    // ── 通话中主动开口：用户沉默时角色先说话 ──
+    // 间隔可配置（1/3/5/10/20/30 分钟），用户发言后重新计时
     const silenceAnchorRef = useRef(0);
     const silenceTargetMsRef = useRef(0);
     const prevCallStateRef = useRef<CallState>("CONNECTING");
     const typedTextRef = useRef("");
     typedTextRef.current = typedText;
+    
+    // 读取主动搭话设置
+    const proactiveEnabled = callSettingsRef.current.proactiveEnabled !== false; // 默认开启
+    const proactiveIntervalMs = (callSettingsRef.current.proactiveIntervalSec || 5) * 60 * 1000; // 默认5分钟
 
     useEffect(() => {
         const prev = prevCallStateRef.current;
         prevCallStateRef.current = callState;
         if (callState !== "IDLE") return;
         if (prev === "USER_SPEAKING") return; // 噪音触发的聆听又回到空闲：不重新计时
-        const index = Math.min(proactiveCountRef.current, PROACTIVE_DELAYS_SEC.length - 1);
-        const [min, max] = PROACTIVE_DELAYS_SEC[index];
+        
+        // 主动搭话关闭时不计时
+        if (!proactiveEnabled) {
+            silenceAnchorRef.current = 0;
+            silenceTargetMsRef.current = 0;
+            return;
+        }
+        
         silenceAnchorRef.current = Date.now();
-        silenceTargetMsRef.current = (min + Math.random() * (max - min)) * 1000;
+        silenceTargetMsRef.current = proactiveIntervalMs;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [callState]);
+    }, [callState, proactiveEnabled, proactiveIntervalMs]);
 
     const callLive = callState !== "CONNECTING" && callState !== "ENDED";
     useEffect(() => {
-        if (!callLive) return;
+        if (!callLive || !proactiveEnabled) return;
         const timer = setInterval(() => {
             if (stateRef.current !== "IDLE") return;
             if (interimTextRef.current.trim()) return; // 用户正在说话
             if (typedTextRef.current.trim()) return; // 正在打字不算沉默
-            if (proactiveCountRef.current >= PROACTIVE_DELAYS_SEC.length) return; // 达到上限
             if (!silenceAnchorRef.current) return;
             const elapsed = Date.now() - silenceAnchorRef.current;
             if (elapsed < silenceTargetMsRef.current) return;
@@ -674,7 +681,7 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         }, 1000);
         return () => clearInterval(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [callLive, runConversationTurn]);
+    }, [callLive, runConversationTurn, proactiveEnabled]);
 
     // ── Hangup ──────────────────────────────────────
 
