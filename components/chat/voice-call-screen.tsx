@@ -16,6 +16,7 @@ import { loadVoiceConfigs } from "@/lib/settings-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import {
     CALL_MODE_LABELS, CALL_THEMES, clearPendingCallMode, loadVoiceCallSettings, peekPendingCallMode, saveVoiceCallSettings,
+    PROACTIVE_INTERVAL_OPTIONS, normalizeProactiveIntervalMin,
     type CallMode, type CallTheme, type VoiceCallSettings,
 } from "@/lib/voice-call-settings";
 import { isCallRecordingSupported, resolveCloudSttConfig } from "@/lib/stt-cloud";
@@ -634,16 +635,17 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
     });
 
     // ── 通话中主动开口：用户沉默时角色先说话 ──
-    // 间隔可配置（1/3/5/10/20/30 分钟），用户发言后重新计时
+    // 间隔可选 1/3/5/10/20 分钟；用户每次发言后重新计时，且最多主动开口一次
     const silenceAnchorRef = useRef(0);
     const silenceTargetMsRef = useRef(0);
     const prevCallStateRef = useRef<CallState>("CONNECTING");
     const typedTextRef = useRef("");
     typedTextRef.current = typedText;
-    
-    // 读取主动搭话设置
-    const proactiveEnabled = callSettingsRef.current.proactiveEnabled !== false; // 默认开启
-    const proactiveIntervalMs = (callSettingsRef.current.proactiveIntervalSec || 5) * 60 * 1000; // 默认5分钟
+
+    // 读取主动搭话设置（间隔按分钟存，换算成毫秒只做一次）
+    const proactiveEnabled = callSettings.proactiveEnabled !== false; // 默认开启
+    const proactiveIntervalMin = normalizeProactiveIntervalMin(callSettings.proactiveIntervalMin);
+    const proactiveIntervalMs = proactiveIntervalMin * 60 * 1000;
 
     useEffect(() => {
         const prev = prevCallStateRef.current;
@@ -670,6 +672,7 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
             if (stateRef.current !== "IDLE") return;
             if (interimTextRef.current.trim()) return; // 用户正在说话
             if (typedTextRef.current.trim()) return; // 正在打字不算沉默
+            if (proactiveCountRef.current >= 1) return; // 你每次发言后最多主动开口一次，等你回复后才重新计数
             if (!silenceAnchorRef.current) return;
             const elapsed = Date.now() - silenceAnchorRef.current;
             if (elapsed < silenceTargetMsRef.current) return;
@@ -803,9 +806,16 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
                         
                         {/* 开关行 */}
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                            <span style={{ fontSize: 13 }}>启用主动搭话</span>
+                            <span style={{ fontSize: 13 }}>
+                                {proactiveEnabled
+                                    ? `已开启 · 你沉默 ${proactiveIntervalMin} 分钟后对方开口一次`
+                                    : "已关闭 · 对方不会主动开口"}
+                            </span>
                             <button
                                 type="button"
+                                role="switch"
+                                aria-checked={proactiveEnabled}
+                                aria-label="主动搭话开关"
                                 onClick={() => updateCallSettings({ proactiveEnabled: !proactiveEnabled })}
                                 style={{
                                     width: 50, height: 28, borderRadius: 14, border: "none", cursor: "pointer",
@@ -821,38 +831,46 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
                             </button>
                         </div>
                         
-                        {/* 间隔选择 - 滑杆 */}
+                        {/* 间隔选择：五档刻度拉杆，刻度也可直接点 */}
                         {proactiveEnabled && (
-                            <div style={{ padding: "10px 12px", background: "rgba(128,128,128,0.08)", borderRadius: 10 }}>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                                    <span style={{ fontSize: 12, opacity: 0.7 }}>间隔时间</span>
-                                    <span style={{ fontSize: 14, fontWeight: 600, color: "#7A6A9A" }}>
-                                        {Math.round(proactiveIntervalMs / 60000)} 分钟
-                                    </span>
-                                </div>
+                            <div style={{ padding: "12px 12px 10px", background: "rgba(128,128,128,0.08)", borderRadius: 10 }}>
                                 <input
                                     type="range"
-                                    min="1"
-                                    max="30"
-                                    step="1"
-                                    value={Math.round(proactiveIntervalMs / 60000)}
+                                    min={0}
+                                    max={PROACTIVE_INTERVAL_OPTIONS.length - 1}
+                                    step={1}
+                                    value={Math.max(0, PROACTIVE_INTERVAL_OPTIONS.indexOf(proactiveIntervalMin))}
                                     onChange={(e) => {
-                                        const min = parseInt(e.target.value);
-                                        updateCallSettings({ proactiveIntervalSec: min * 60 });
+                                        const next = PROACTIVE_INTERVAL_OPTIONS[Number(e.target.value)];
+                                        if (next) updateCallSettings({ proactiveIntervalMin: next });
                                     }}
-                                    style={{
-                                        width: "100%", height: 4, borderRadius: 2,
-                                        background: "rgba(128,128,128,0.3)",
-                                        outline: "none", cursor: "pointer"
-                                    }}
+                                    aria-label="主动搭话间隔"
+                                    style={{ width: "100%", accentColor: "#7A6A9A", cursor: "pointer", margin: 0 }}
                                 />
-                                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.5, marginTop: 4 }}>
-                                    <span>1分钟</span>
-                                    <span>15分钟</span>
-                                    <span>30分钟</span>
+                                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+                                    {PROACTIVE_INTERVAL_OPTIONS.map(min => {
+                                        const active = min === proactiveIntervalMin;
+                                        return (
+                                            <button
+                                                key={min}
+                                                type="button"
+                                                aria-pressed={active}
+                                                onClick={() => updateCallSettings({ proactiveIntervalMin: min })}
+                                                style={{
+                                                    minWidth: 44, padding: "5px 0", borderRadius: 12, fontSize: 12, cursor: "pointer",
+                                                    border: active ? "1.5px solid #7A6A9A" : "1px solid rgba(128,128,128,0.35)",
+                                                    background: active ? "#7A6A9A" : "transparent",
+                                                    color: active ? "#fff" : "inherit",
+                                                    fontWeight: active ? 600 : 400,
+                                                }}
+                                            >
+                                                {min}分钟
+                                            </button>
+                                        );
+                                    })}
                                 </div>
-                                <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6 }}>
-                                    用户每次发言后重新开始计时
+                                <div style={{ fontSize: 11, opacity: 0.5, marginTop: 8 }}>
+                                    你每次发言后重新计时，对方最多主动开口一次
                                 </div>
                             </div>
                         )}

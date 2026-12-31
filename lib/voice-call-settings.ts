@@ -14,9 +14,20 @@ export type VoiceCallSettings = {
     voiceWhisper?: string;
     /** 主动搭话开关，默认开启 */
     proactiveEnabled?: boolean;
-    /** 主动搭话间隔（秒），用户发言后重新计时 */
-    proactiveIntervalSec?: number;
+    /** 主动搭话间隔（分钟），只取 PROACTIVE_INTERVAL_OPTIONS 里的值；用户发言后重新计时 */
+    proactiveIntervalMin?: number;
 };
+
+/** 主动搭话可选间隔（分钟） */
+export const PROACTIVE_INTERVAL_OPTIONS: readonly number[] = [1, 3, 5, 10, 20];
+export const DEFAULT_PROACTIVE_INTERVAL_MIN = 5;
+
+/** 非法值（含旧版按秒存的错误数据）一律回落到默认 5 分钟 */
+export function normalizeProactiveIntervalMin(value: unknown): number {
+    return typeof value === "number" && PROACTIVE_INTERVAL_OPTIONS.includes(value)
+        ? value
+        : DEFAULT_PROACTIVE_INTERVAL_MIN;
+}
 
 const KEY = "ai_phone_voice_call_settings_v1";
 
